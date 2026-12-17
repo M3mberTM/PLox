@@ -17,7 +17,7 @@ class Reporter:
 
     @staticmethod
     def set_source(source: str):
-        Reporter.source_lines = source.splitlines()
+        Reporter.source_lines = source.split("\n")
 
     @staticmethod
     def error(line: int, col: int, message: str):
@@ -39,8 +39,8 @@ class Reporter:
 
     @staticmethod
     def report(line: int, col: int, origin: str, message: str):
-        # TODO implement a way to show where the error is in line like most errors in languages
-        print(f"[line {line}] Error {origin}: {message}")
+        # TODO fix this part here sometimes throwing an error for some reason?
+        print(f"[line {line}, col: {col}] Error {origin}: {message}")
         print(Reporter.source_lines[line - 1])
         print(f"{' '*(col -1)}^")
         Reporter.had_error = True

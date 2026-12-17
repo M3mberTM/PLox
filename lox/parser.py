@@ -108,6 +108,8 @@ class Parser:
             expr = self._expression()
             self._consume(TokenType.RIGHT_PAREN, "Expected ')' after expression")
             return Grouping(expr)
+        if self._is_at_the_end():
+            raise ParseError("EOF")
 
         raise self._error(self._peek(), "Invalid token")
 

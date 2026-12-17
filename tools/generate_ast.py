@@ -9,12 +9,17 @@ class GenerateAst:
             print("Usage generate_ast <output dir>")
             sys.exit(64)
         output_dir = sys.argv[1]
-        self.define_ast(output_dir, "Expression", [
-            "Binary   ;  left: Expression, operator: Token, right: Expression",
-            "Grouping ; expression: Expression",
-            "Literal  ; value: object",
-            "Unary    ; operator: Token, right: Expression"
-            ])
+        # self.define_ast(output_dir, "Expression", [
+        #     "Binary   ;  left: Expression, operator: Token, right: Expression",
+        #     "Grouping ; expression: Expression",
+        #     "Literal  ; value: object",
+        #     "Unary    ; operator: Token, right: Expression"
+        #     ])
+
+        self.define_ast(output_dir, "Stmt", [
+            "Expr ; expression: Expression",
+            "Print ; expression: Expression"
+        ])
 
     def define_ast(self, output_dir: str, base_name: str, types: list[str]):
         output_file = f"{output_dir}/{base_name.lower()}.py"

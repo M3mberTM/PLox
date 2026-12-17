@@ -8,7 +8,7 @@ from .scanner import Scanner
 
 class Lox:
 
-    interpreter = Interpreter()
+    interpreter: Interpreter = Interpreter()
 
     @staticmethod
     def main():

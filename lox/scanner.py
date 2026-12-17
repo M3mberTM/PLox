@@ -2,6 +2,11 @@ from .errors import Reporter
 from .token import Token
 from .token_type import TokenType
 
+"""
+    Figures out what lexeme the character belongs to and consumes it, along with any of the
+    following characters that are still part of the same lexeme. When it is done, it produces
+    a token
+"""
 
 class Scanner:
     """
@@ -11,9 +16,9 @@ class Scanner:
     def __init__(self, source: str) -> None:
         self.source = source
         self.tokens: list[Token] = []
-        self.start = 0
+        self.start = 0 # points to the first character of the current lexeme
         self.col = 0
-        self.current = 0
+        self.current = 0 # actual cursor position
         self.line = 1
         self.keywords: dict[str, TokenType] = {
             "and": TokenType.AND,
@@ -104,8 +109,7 @@ class Scanner:
             case "\t":
                 pass
             case "\n":
-                self.line += 1
-                self.col = 0
+                self.increment_line()
             # longer literals
             case "\"":
                 self.string()
@@ -117,18 +121,34 @@ class Scanner:
                 else:
                     Reporter.error(self.line, self.col, "Unexpected character")
 
+    def increment_line(self):
+        print(f"INCREMENT: line {self.line} -> {self.line + 1}")
+        self.line += 1
+        self.col = 0
+
     def mult_comment(self):
+        start_line = self.line
+        start_col = self.col
+        curr_indent = 1
         while not self.is_at_end():
+            if self.peek() == "/" and self.peek_next() == "*":
+                self.advance()
+                self.advance()
+                curr_indent += 1
+                continue
+
             if self.peek() == "*" and self.peek_next() == "/":
                 self.advance()
                 self.advance()
-                return
-            if self.peek() == "\n":
-                self.line += 1
+                curr_indent -= 1
+                if curr_indent < 1:
+                    return
+                continue
 
-            self.advance()
+            if self.advance() == "\n":
+                self.increment_line()
 
-        Reporter.error(self.line, self.col, "Unterminated multine comment")
+        Reporter.error(start_line, start_col, "Unterminated multine comment")
 
     def identifier(self):
         while self.is_alphanumeric(self.peek()):
@@ -174,12 +194,13 @@ class Scanner:
         return num >= ord("0") and num <= ord("9")
 
     def string(self):
+        start_line = self.line
+        start_col = self.col
         while self.peek() != "\"" and not self.is_at_end():
-            if self.peek() == "\n":
-                self.line += 1
-            self.advance()
+            if self.advance() == "\n":
+                self.increment_line()
         if self.is_at_end():
-            Reporter.error(self.line, self.col, "Unterminated string")
+            Reporter.error(start_line, start_col, "Unterminated string")
             return
 
         # closing
@@ -203,7 +224,13 @@ class Scanner:
 
     def advance(self) -> str:
         char = self.source[self.current]
+        print(
+            f"ADVANCE: char={repr(char)}, "
+            f"index={self.current}, "
+            f"line={self.line}"
+            )
         self.current += 1
+        self.col += 1
         return char
 
     def create_token(self, token_type: TokenType):
