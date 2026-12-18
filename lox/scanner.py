@@ -44,6 +44,7 @@ class Scanner:
             self.start = self.current
             self.scan_token()
 
+        # important here to indicate that there is nothing after this
         self.tokens.append(Token(TokenType.EOF, "", None, self.line, self.col))
         return self.tokens
 
@@ -156,7 +157,7 @@ class Scanner:
         text = self.source[self.start:self.current]
         token_type = self.keywords.get(text)
         if token_type is None:
-            token_type = TokenType.IDENTIFIER
+            token_type = TokenType.IDENTIFIER # this just means our custom var name or something
         self.create_token(token_type)
 
     def is_alphanumeric(self, char: str) -> bool:

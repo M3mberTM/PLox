@@ -10,6 +10,49 @@ from .expression import (
 )
 from .token import Token, TokenType
 
+"""
+Two things to worry about here:
+    PRECEDENCE - in case there is multiple operators in the expression, which one is evaluated
+    first. Example is division being evaluated before additon
+
+    ASSOCIATIVITY - if there is multiple of the same operator, which expression do we evaluate
+    first. Example can be subtraction, which is left-associative as we go from left to right. 
+    Assignment on the other hand is right-associative
+
+
+Here is our "grammar" (what is possible to write):
+
+expression     → equality ;
+equality       → comparison ( ( "!=" | "==" ) comparison )* ;
+comparison     → term ( ( ">" | ">=" | "<" | "<=" ) term )* ;
+term           → factor ( ( "-" | "+" ) factor )* ;
+factor         → unary ( ( "/" | "*" ) unary )* ;
+unary          → ( "!" | "-" ) unary
+               | primary ;
+primary        → NUMBER | STRING | "true" | "false" | "nil"
+               | "(" expression ")" ;
+
+Each level matches the same level or one precedence higher. Equality has the lowest precedence so
+it's done first. Then it's comparison, term, factor, unary, etc
+
+This is an implementation of a RECURSIVE DESCENT PARSER which is simple to write yet quite strong.
+
+ERROR HANDLING
+- needs to detect and report
+- can't hang or crash as the user uses it to see which syntax is valid
+- be fast
+- report as many errors as possible
+- minimize cascading errors if possible
+
+Here, I only implemented some of these rules.
+
+In todays parsers, error recovery is used. To avoid just showing one error that can cascade and
+therefore cover the whole buffer/file, we employ a rule that makes sure this is not the case.
+An interesting one is called PANIC MODE. When a token is missing/incorrect, we enter panic mode.
+The parser consumes tokens until it reaches one that might fit and then continues. This still
+cascades a bit and might not report everything, however it's a good trade-off for how simple it 
+is.
+"""
 
 class Parser:
     """
