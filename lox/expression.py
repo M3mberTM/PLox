@@ -5,7 +5,7 @@ from .token import Token
 
 R_co = TypeVar("R_co", covariant=True)
 
-class Visitor(ABC, Generic[R_co]):
+class ExprVisitor(ABC, Generic[R_co]):
     @abstractmethod
     def visit_binary_expression(self, expression: "Binary") -> R_co: ...
 
@@ -29,7 +29,7 @@ class Expression(ABC):
         Represents the grammar of the application. Each subclass represents one piece of grammar.
     """
     @abstractmethod
-    def accept(self, visitor: Visitor[R_co]) -> R_co:
+    def accept(self, visitor: ExprVisitor[R_co]) -> R_co:
         raise NotImplementedError()
 
 class Binary(Expression):
@@ -41,7 +41,7 @@ class Binary(Expression):
         self.operator = operator
         self.right = right
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_binary_expression(self)
 
 class Grouping(Expression):
@@ -52,7 +52,7 @@ class Grouping(Expression):
     def __init__(self, expression: Expression):
         self.expression = expression
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_grouping_expression(self)
 
 class Literal(Expression):
@@ -62,7 +62,7 @@ class Literal(Expression):
     def __init__(self, value: object):
         self.value = value
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_literal_expression(self)
 
 class Unary(Expression):
@@ -74,7 +74,7 @@ class Unary(Expression):
         self.operator = operator
         self.right = right
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_unary_expression(self)
 
 class CommaExpr(Expression):
@@ -86,7 +86,7 @@ class CommaExpr(Expression):
         self.left = left
         self.right = right
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_comma_expression(self)
 
 class Conditional(Expression):
@@ -96,5 +96,5 @@ class Conditional(Expression):
         self.left = left
         self.right = right
 
-    def accept(self, visitor: Visitor[R_co]):
+    def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_conditional_expression(self)

@@ -1,4 +1,4 @@
-from typing import cast
+from typing import cast, override
 
 from lox.expression import (
     Binary,
@@ -11,21 +11,30 @@ from lox.expression import (
 )
 
 from .errors import Reporter, RuntimedError
-from .expression import Visitor
+from .expression import ExprVisitor
 from .token import Token, TokenType
+from .stmt import Stmt, StmtVisitor, Expr, Print
 
+"""
+    Actual logic of the code. This evaluates the expressions
+"""
 
-class Interpreter(Visitor[object]):
+class Interpreter(ExprVisitor[object], StmtVisitor[None]):
 
+    @override
     def visit_literal_expression(self, expression: Literal) -> object:
-        return expression.value
+        return expression.value # returns the value we stuffed here in the parser still
 
+    @override
     def visit_grouping_expression(self, expression: Grouping) -> object:
+        # just evaluate the expression inside the parenthesis. Simple!
         return self.evaluate(expression.expression)
 
+    @override
     def visit_unary_expression(self, expression: Unary) -> object:
-        right = self.evaluate(expression.right)
-
+        right = self.evaluate(expression.right) # evaluate the internal expression
+        
+        # based on the operator, figure out what to do
         match expression.operator.type:
             case TokenType.MINUS:
                 self.check_number_operand(expression.operator, expression.right)
@@ -33,23 +42,28 @@ class Interpreter(Visitor[object]):
             case TokenType.BANG:
                 return not self.is_truthy(right)
 
+    @override
     def visit_binary_expression(self, expression: Binary) -> object:
         left = self.evaluate(expression.left)
         right = self.evaluate(expression.right)
 
         match expression.operator.type:
+
             case TokenType.MINUS:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) - float(cast(float, right))
+
             case TokenType.SLASH:
                 self.check_number_operands(expression.operator, left, right)
                 if float(cast(float, right)) == 0:
                     raise RuntimedError(expression.operator,
                     "Zero Division error: cannot divide by zero")
                 return float(cast(float, left)) / float(cast(float, right))
+
             case TokenType.STAR:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) * float(cast(float, right))
+
             case TokenType.PLUS:
                 if isinstance(left, float) and isinstance(right, float):
                     return left + right
@@ -61,28 +75,36 @@ class Interpreter(Visitor[object]):
 
                 raise RuntimedError(expression.operator,
                 "Operands must be two numbers or two strings")
+
             case TokenType.GREATER:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) > float(cast(float, right))
+
             case TokenType.GREATER_EQUAL:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) >= float(cast(float, right))
+
             case TokenType.LESS:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) < float(cast(float, right))
+
             case TokenType.LESS_EQUAL:
                 self.check_number_operands(expression.operator, left, right)
                 return float(cast(float, left)) <= float(cast(float, right))
+
             case TokenType.EQUAL_EQUAL:
                 return self.is_equal(left, right)
+
             case TokenType.BANG_EQUAL:
                 return not self.is_equal(left, right)
         return None
 
+    @override
     def visit_comma_expression(self, expression: CommaExpr) -> object:
         self.evaluate(expression.left)
         return self.evaluate(expression.right)
 
+    @override
     def visit_conditional_expression(self, expression: Conditional) -> object:
         is_condition_true = self.is_truthy(self.evaluate(expression.condition))
 
@@ -96,6 +118,17 @@ class Interpreter(Visitor[object]):
 
     def evaluate(self, expression: Expression) -> object:
         return expression.accept(self)
+
+    @override
+    def visit_expr_stmt(self, stmt: Expr) -> None:
+        self.evaluate(stmt.expression)
+        return None
+
+    @override
+    def visit_print_stmt(self, stmt: Print) -> None:
+        value = self.evaluate(stmt.expression)
+        print(self.stringify(value))
+        return None
 
     def is_truthy(self, obj: object) -> bool:
         if obj is None:
@@ -111,14 +144,17 @@ class Interpreter(Visitor[object]):
     def check_number_operands(self, operator: Token, left: object, right: object):
         if isinstance(left, float) and isinstance(right, float):
             return
-        raise RuntimedError(operator, "Operand must be a number")
+        raise RuntimedError(operator, "Operands must be a numbers")
 
-    def interpret(self, expression: Expression):
+    def interpret(self, statements: list[Stmt]):
         try:
-            value = self.evaluate(expression)
-            print(self.stringify(value))
+            for statement in statements:
+                self.execute(statement)
         except RuntimedError as err:
             Reporter.runtime_error(err)
+
+    def execute(self, statement: Stmt):
+        statement.accept(self)
 
     def stringify(self, value: object) -> str:
         if object is None:

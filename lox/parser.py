@@ -9,6 +9,7 @@ from .expression import (
     Unary,
 )
 from .token import Token, TokenType
+from .stmt import Stmt, Expr, Print
 
 """
 Two things to worry about here:
@@ -52,6 +53,16 @@ An interesting one is called PANIC MODE. When a token is missing/incorrect, we e
 The parser consumes tokens until it reaches one that might fit and then continues. This still
 cascades a bit and might not report everything, however it's a good trade-off for how simple it 
 is.
+
+
+Now, in order to parse the entire program, we add another grammar in there:
+program        → statement* EOF ;
+
+statement      → exprStmt
+               | printStmt ;
+
+exprStmt       → expression ";" ;
+printStmt      → "print" expression ";" ;
 """
 
 class Parser:
@@ -185,8 +196,9 @@ class Parser:
     def _consume(self, token_type: TokenType, msg: str) -> Token:
         if self._check(token_type):
             return self._advance()
-
-        raise self._error(self._peek(), msg)
+        
+        # needs to use previous, otherwise it reports the error on 
+        raise self._error(self._previous(), msg) 
 
     def _error(self, token: Token, msg: str):
         Reporter.token_error(token, msg)
@@ -219,8 +231,23 @@ class Parser:
 
             self._advance()
 
-    def parse(self) -> Expression | None:
-        try:
-            return self._expression()
-        except ParseError:
-            return None
+    def _printStatement(self) -> Stmt:
+        value = self._expression()
+        self._consume(TokenType.SEMICOLON, "Expected ';' after value.")
+        return Print(value)
+    
+    def _expressionStatement(self) -> Stmt:
+        value = self._expression()
+        self._consume(TokenType.SEMICOLON, "Expected ';' after value.")
+        return Expr(value)
+
+    def statement(self) -> Stmt:
+        if self._match(TokenType.PRINT):
+            return self._printStatement()
+        return self._expressionStatement()
+
+    def parse(self) -> list[Stmt]:
+        statements: list[Stmt] = []
+        while not self._is_at_the_end():
+            statements.append(self.statement())
+        return statements

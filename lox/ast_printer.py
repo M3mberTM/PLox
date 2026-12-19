@@ -9,11 +9,11 @@ from .expression import (
     Grouping,
     Literal,
     Unary,
-    Visitor,
+    ExprVisitor,
 )
 
 
-class AstPrinter(Visitor[str]):
+class AstPrinter(ExprVisitor[str]):
 
     def print(self, expr: Expression) -> str:
         return expr.accept(self)

@@ -20,7 +20,6 @@ class Lox:
         else:
             Lox.run_prompt()
 
-
     @staticmethod
     def run_file(path: str):
         file = open(path, "r", encoding="utf-8") # noqa
@@ -28,7 +27,7 @@ class Lox:
         Reporter.set_source(content)
         Lox.run(content)
         if Reporter.had_error:
-            sys.exit(65) # indicated error in the exit code
+            sys.exit(65)
         if Reporter.had_runtime_error:
             sys.exit(70)
 
@@ -49,14 +48,14 @@ class Lox:
         scanner = Scanner(source)
         tokens = scanner.scan_tokens()
         parser = Parser(tokens)
-        expression = parser.parse()
+        statements = parser.parse()
 
         if Reporter.had_error:
             return
-        if expression is None:
+        if statements is None:
             return
 
-        Lox.interpreter.interpret(expression)
+        Lox.interpreter.interpret(statements)
 
 
 def main():

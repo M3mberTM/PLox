@@ -123,7 +123,6 @@ class Scanner:
                     Reporter.error(self.line, self.col, "Unexpected character")
 
     def increment_line(self):
-        print(f"INCREMENT: line {self.line} -> {self.line + 1}")
         self.line += 1
         self.col = 0
 
@@ -225,11 +224,6 @@ class Scanner:
 
     def advance(self) -> str:
         char = self.source[self.current]
-        print(
-            f"ADVANCE: char={repr(char)}, "
-            f"index={self.current}, "
-            f"line={self.line}"
-            )
         self.current += 1
         self.col += 1
         return char
