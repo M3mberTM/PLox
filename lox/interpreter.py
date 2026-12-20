@@ -1,5 +1,6 @@
 from typing import cast, override
 
+from lox.environment import Environment
 from lox.expression import (
     Binary,
     CommaExpr,
@@ -8,18 +9,36 @@ from lox.expression import (
     Grouping,
     Literal,
     Unary,
+    Variable
 )
 
 from .errors import Reporter, RuntimedError
 from .expression import ExprVisitor
 from .token import Token, TokenType
-from .stmt import Stmt, StmtVisitor, Expr, Print
+from .stmt import Stmt, StmtVisitor, Expr, Print, Var
 
 """
     Actual logic of the code. This evaluates the expressions
 """
 
 class Interpreter(ExprVisitor[object], StmtVisitor[None]):
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.environment = Environment()
+
+
+    @override
+    def visit_variable_expression(self, expression: Variable) -> object:
+        return self.environment.get(expression.name)
+
+    @override
+    def visit_var_stmt(self, stmt: Var):
+        value = None
+        if stmt.initializer is not None:
+            value = self.evaluate(stmt.initializer)
+        
+        self.environment.define(stmt.name.lexeme, value)
 
     @override
     def visit_literal_expression(self, expression: Literal) -> object:

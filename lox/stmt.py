@@ -2,13 +2,19 @@ from abc import ABC, abstractmethod
 from typing import Protocol, TypeVar, override
 
 from .expression import Expression
+from .token import Token
 
 R_co = TypeVar("R_co", covariant=True)
 
 class StmtVisitor(Protocol[R_co]):
+    @abstractmethod
     def visit_expr_stmt(self, stmt: "Expr") -> R_co: ...
 
+    @abstractmethod
     def visit_print_stmt(self, stmt: "Print") -> R_co: ...
+
+    @abstractmethod
+    def visit_var_stmt(self, stmt: "Var") -> R_co: ...
 
 class Stmt(ABC):
     @abstractmethod
@@ -30,3 +36,12 @@ class Print(Stmt):
     @override
     def accept(self, visitor: StmtVisitor[R_co]):
         return visitor.visit_print_stmt(self)
+
+class Var(Stmt):
+    def __init__(self, name: Token, initializer: Expression | None):
+        self.name = name
+        self.initializer = initializer
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_var_stmt(self)

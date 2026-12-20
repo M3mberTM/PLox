@@ -7,9 +7,10 @@ from .expression import (
     Grouping,
     Literal,
     Unary,
+    Variable,
 )
 from .token import Token, TokenType
-from .stmt import Stmt, Expr, Print
+from .stmt import Stmt, Expr, Print, Var
 
 """
 Two things to worry about here:
@@ -63,6 +64,19 @@ statement      → exprStmt
 
 exprStmt       → expression ";" ;
 printStmt      → "print" expression ";" ;
+
+We also decided to not allow variable declarations inside control flow as it might be complicated
+to debug therefore the grammar is updated as so:
+
+program        → declaration* EOF ;
+
+declaration    → varDecl
+               | statement ;
+
+varDecl        → "var" IDENTIFIER ( "=" expression )? ";" ;
+
+statement      → exprStmt
+               | printStmt ;
 """
 
 class Parser:
@@ -158,6 +172,9 @@ class Parser:
         if self._match(TokenType.NUMBER, TokenType.STRING):
             return Literal(self._previous().literal)
 
+        if self._match(TokenType.IDENTIFIER):
+            return Variable(self._previous())
+
         if self._match(TokenType.LEFT_PAREN):
             expr = self._expression()
             self._consume(TokenType.RIGHT_PAREN, "Expected ')' after expression")
@@ -245,9 +262,31 @@ class Parser:
         if self._match(TokenType.PRINT):
             return self._printStatement()
         return self._expressionStatement()
+    
+    def declaration(self) -> Stmt | None:
+        try:
+            if self._match(TokenType.VAR):
+                return self.var_declaration()
+            return self.statement()
+        except ParseError as e:
+            self._synchronize()
+            return None
+
+    def var_declaration(self) -> Stmt:
+        name = self._consume(TokenType.IDENTIFIER, "Expected a variable name")
+
+        initializer: Expression | None = None
+
+        if self._match(TokenType.EQUAL):
+            initializer = self._expression()
+
+        self._consume(TokenType.SEMICOLON, "Expected ';' after variable declaration")
+        return Var(name, initializer)
 
     def parse(self) -> list[Stmt]:
         statements: list[Stmt] = []
         while not self._is_at_the_end():
-            statements.append(self.statement())
+            statement = self.declaration()
+            if statement is not None:
+                statements.append(statement)
         return statements
