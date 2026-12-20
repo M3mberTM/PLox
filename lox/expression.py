@@ -1,3 +1,4 @@
+from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Generic, TypeVar
 
@@ -7,25 +8,28 @@ R_co = TypeVar("R_co", covariant=True)
 
 class ExprVisitor(ABC, Generic[R_co]):
     @abstractmethod
-    def visit_binary_expression(self, expression: "Binary") -> R_co: ...
+    def visit_binary_expression(self, expression: Binary) -> R_co: ...
 
     @abstractmethod
-    def visit_grouping_expression(self, expression: "Grouping") -> R_co: ...
+    def visit_grouping_expression(self, expression: Grouping) -> R_co: ...
 
     @abstractmethod
-    def visit_literal_expression(self, expression: "Literal") -> R_co: ...
+    def visit_literal_expression(self, expression: Literal) -> R_co: ...
 
     @abstractmethod
-    def visit_unary_expression(self, expression: "Unary") -> R_co: ...
+    def visit_unary_expression(self, expression: Unary) -> R_co: ...
 
     @abstractmethod
-    def visit_comma_expression(self, expression: "CommaExpr") -> R_co: ...
+    def visit_comma_expression(self, expression: CommaExpr) -> R_co: ...
 
     @abstractmethod
-    def visit_conditional_expression(self, expression: "Conditional") -> R_co: ...
+    def visit_conditional_expression(self, expression: Conditional) -> R_co: ...
 
     @abstractmethod
-    def visit_variable_expression(self, expression: "Variable") -> R_co: ...
+    def visit_variable_expression(self, expression: Variable) -> R_co: ...
+
+    @abstractmethod
+    def visit_assignment_expression(self, expression: Assignment) -> R_co: ...
 
 class Expression(ABC):
     """
@@ -110,3 +114,13 @@ class Variable(Expression):
 
     def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_variable_expression(self)
+
+
+class Assignment(Expression):
+
+    def __init__(self, name: Token, value: Expression) -> None:
+        self.name = name
+        self.value = value
+
+    def accept(self, visitor: ExprVisitor[R_co]):
+        return visitor.visit_assignment_expression(self)

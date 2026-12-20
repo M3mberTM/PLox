@@ -1,5 +1,6 @@
 from .errors import ParseError, Reporter
 from .expression import (
+    Assignment,
     Binary,
     CommaExpr,
     Conditional,
@@ -10,7 +11,7 @@ from .expression import (
     Variable,
 )
 from .token import Token, TokenType
-from .stmt import Stmt, Expr, Print, Var
+from .stmt import Block, Stmt, Expr, Print, Var
 
 """
 Two things to worry about here:
@@ -89,7 +90,28 @@ class Parser:
         self.tokens = tokens
 
     def _expression(self) -> Expression:
-        return self._comma()
+        return self._assignment()
+
+    def _assignment(self) -> Expression:
+        # this one is weird as we cannot just look ahead as we don't want to evaluate the left
+        # side if it's assignment. This one is called an l-value as we evaluate its storage location
+        # rather than its content. R-values are values that produce a value instead and it's everything
+        # else we discussed so far
+
+        # here is a workaround for our one token lookahead only which would normally not be enough
+        expr = self._comma()
+
+        if self._match(TokenType.EQUAL):
+            equals = self._previous()
+            value = self._comma()
+
+            if isinstance(expr, Variable):
+                name = expr.name
+                return Assignment(name, value)
+
+            self._error(equals, "Invalid assignment target")
+
+        return expr
 
     def _comma(self) -> Expression:
         expr = self._ternary()
@@ -258,9 +280,24 @@ class Parser:
         self._consume(TokenType.SEMICOLON, "Expected ';' after value.")
         return Expr(value)
 
+    def block(self) -> list[Stmt]:
+        statements: list[Stmt] = []
+
+        while not self._check(TokenType.RIGHT_BRACE) and not self._is_at_the_end():
+            statement = self.declaration()
+            if statement is None:
+                continue
+            statements.append(statement)
+
+        self._consume(TokenType.RIGHT_BRACE, "Expected '}' after block")
+        return statements
+
+
     def statement(self) -> Stmt:
         if self._match(TokenType.PRINT):
             return self._printStatement()
+        if self._match(TokenType.LEFT_BRACE):
+            return Block(self.block())
         return self._expressionStatement()
     
     def declaration(self) -> Stmt | None:

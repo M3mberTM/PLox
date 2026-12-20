@@ -39,7 +39,6 @@ class Reporter:
 
     @staticmethod
     def report(line: int, col: int, origin: str, message: str):
-        # TODO fix this part here sometimes throwing an error for some reason?
         print(f"[line {line}, col: {col}] Error {origin}: {message}")
         print(Reporter.source_lines[line - 1])
         print(f"{' '*(col -1)}^")

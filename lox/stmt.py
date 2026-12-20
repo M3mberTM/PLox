@@ -1,3 +1,4 @@
+from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Protocol, TypeVar, override
 
@@ -8,13 +9,16 @@ R_co = TypeVar("R_co", covariant=True)
 
 class StmtVisitor(Protocol[R_co]):
     @abstractmethod
-    def visit_expr_stmt(self, stmt: "Expr") -> R_co: ...
+    def visit_expr_stmt(self, stmt: Expr) -> R_co: ...
 
     @abstractmethod
-    def visit_print_stmt(self, stmt: "Print") -> R_co: ...
+    def visit_print_stmt(self, stmt: Print) -> R_co: ...
 
     @abstractmethod
-    def visit_var_stmt(self, stmt: "Var") -> R_co: ...
+    def visit_var_stmt(self, stmt: Var) -> R_co: ...
+
+    @abstractmethod
+    def visit_block_stmt(self, stmt: Block) -> R_co: ...
 
 class Stmt(ABC):
     @abstractmethod
@@ -45,3 +49,12 @@ class Var(Stmt):
     @override
     def accept(self, visitor: StmtVisitor[R_co]):
         return visitor.visit_var_stmt(self)
+
+
+class Block(Stmt):
+    def __init__(self, statements: list[Stmt]):
+        self.statements = statements
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_block_stmt(self)

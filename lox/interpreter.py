@@ -13,13 +13,15 @@ from lox.expression import (
 )
 
 from .errors import Reporter, RuntimedError
-from .expression import ExprVisitor
+from .expression import Assignment, ExprVisitor
 from .token import Token, TokenType
-from .stmt import Stmt, StmtVisitor, Expr, Print, Var
+from .stmt import Block, Stmt, StmtVisitor, Expr, Print, Var
 
 """
     Actual logic of the code. This evaluates the expressions
 """
+
+UNINITIALIZED = object()
 
 class Interpreter(ExprVisitor[object], StmtVisitor[None]):
 
@@ -27,14 +29,26 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         super().__init__()
         self.environment = Environment()
 
+    @override
+    def visit_assignment_expression(self, expression: Assignment) -> object:
+        value = self.evaluate(expression.value)
+        self.environment.assign(expression.name, value)
+        return value
 
     @override
+    def visit_block_stmt(self, stmt: Block):
+        self.execute_block(stmt.statements, Environment(self.environment))
+    
+    @override
     def visit_variable_expression(self, expression: Variable) -> object:
-        return self.environment.get(expression.name)
+        var_value = self.environment.get(expression.name)
+        if var_value is UNINITIALIZED:
+            raise RuntimedError(expression.name, "Trying to use uninitialized variable. Set value explicitly")
+        return var_value
 
     @override
     def visit_var_stmt(self, stmt: Var):
-        value = None
+        value = UNINITIALIZED
         if stmt.initializer is not None:
             value = self.evaluate(stmt.initializer)
         
@@ -174,6 +188,15 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
 
     def execute(self, statement: Stmt):
         statement.accept(self)
+
+    def execute_block(self, statements: list[Stmt], environment: Environment):
+        previousEnv = self.environment
+        try:
+            self.environment = environment
+            for statement in statements:
+                self.execute(statement)
+        finally:
+            self.environment = previousEnv
 
     def stringify(self, value: object) -> str:
         if object is None:

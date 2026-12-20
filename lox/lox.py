@@ -48,14 +48,14 @@ class Lox:
         scanner = Scanner(source)
         tokens = scanner.scan_tokens()
         parser = Parser(tokens)
-        statements = parser.parse()
+        expression = parser.parse()
 
         if Reporter.had_error:
             return
-        if statements is None:
+        if expression is None:
             return
 
-        Lox.interpreter.interpret(statements)
+        Lox.interpreter.interpret(expression)
 
 
 def main():

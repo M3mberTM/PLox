@@ -9,20 +9,35 @@
     no.
 """
 
+from __future__ import annotations
+
+from typing import Final
 from .token import Token
 
 
 class Environment:
 
-    def __init__(self) -> None:
+    def __init__(self, enclosing: Environment | None = None) -> None:
         self.values: dict[str, object] = {}
+        self.enclosing = enclosing
 
     def define(self, name: str, value: object):
         self.values[name] = value
 
     def get(self, name: Token) -> object:
-        value = self.values.get(name.lexeme)
-        if value is not None:
-            return value
+        if name.lexeme in self.values:
+            return self.values.get(name.lexeme)
+        
+        if self.enclosing is not None:
+            return self.enclosing.get(name)
+        raise RuntimeError(name, "Undefined variable '", name.lexeme, "'.")
+
+    def assign(self, name: Token, value: object):
+        if name.lexeme in self.values:
+            self.values[name.lexeme] = value
+            return
+
+        if self.enclosing is not None:
+            return self.enclosing.assign(name, value)
 
         raise RuntimeError(name, "Undefined variable '", name.lexeme, "'.")
