@@ -31,6 +31,9 @@ class ExprVisitor(ABC, Generic[R_co]):
     @abstractmethod
     def visit_assignment_expression(self, expression: Assignment) -> R_co: ...
 
+    @abstractmethod
+    def visit_logical_expression(self, expression: Logical) -> R_co: ...
+
 class Expression(ABC):
     """
         Represents the grammar of the application. Each subclass represents one piece of grammar.
@@ -50,6 +53,19 @@ class Binary(Expression):
 
     def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_binary_expression(self)
+
+
+class Logical(Expression):
+    """
+        Represents a binary expression that is comparing two booleans, like "and" or "or"
+    """
+    def __init__(self, left: Expression, operator: Token, right: Expression):
+        self.left = left
+        self.operator = operator
+        self.right = right
+
+    def accept(self, visitor: ExprVisitor[R_co]):
+        return visitor.visit_logical_expression(self)
 
 class Grouping(Expression):
     """

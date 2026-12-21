@@ -20,6 +20,12 @@ class StmtVisitor(Protocol[R_co]):
     @abstractmethod
     def visit_block_stmt(self, stmt: Block) -> R_co: ...
 
+    @abstractmethod
+    def visit_if_stmt(self, stmt: If) -> R_co: ...
+
+    @abstractmethod
+    def visit_while_stmt(self, stmt: While) -> R_co: ...
+
 class Stmt(ABC):
     @abstractmethod
     def accept(self, visitor: StmtVisitor[R_co]) -> R_co:
@@ -58,3 +64,24 @@ class Block(Stmt):
     @override
     def accept(self, visitor: StmtVisitor[R_co]):
         return visitor.visit_block_stmt(self)
+
+
+class If(Stmt):
+    def __init__(self, condition: Expression, thenBranch: Stmt, elseBranch: Stmt|None):
+        self.condition = condition
+        self.thenBranch = thenBranch
+        self.elseBranch = elseBranch
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_if_stmt(self)
+
+
+class While(Stmt):
+    def __init__(self, condition: Expression, body: Stmt):
+        self.condition = condition
+        self.body = body
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_while_stmt(self)

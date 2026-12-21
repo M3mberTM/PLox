@@ -13,9 +13,9 @@ from lox.expression import (
 )
 
 from .errors import Reporter, RuntimedError
-from .expression import Assignment, ExprVisitor
+from .expression import Assignment, ExprVisitor, Logical
 from .token import Token, TokenType
-from .stmt import Block, Stmt, StmtVisitor, Expr, Print, Var
+from .stmt import Block, If, Stmt, StmtVisitor, Expr, Print, Var, While
 
 """
     Actual logic of the code. This evaluates the expressions
@@ -34,6 +34,29 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         value = self.evaluate(expression.value)
         self.environment.assign(expression.name, value)
         return value
+
+    @override
+    def visit_logical_expression(self, expression: Logical) -> object:
+        left = self.evaluate(expression.left)
+
+        if expression.operator.type == TokenType.OR:
+            if self.is_truthy(left): return left
+        else: # and
+            if not self.is_truthy(left): return left
+
+        return self.evaluate(expression.right)
+
+    @override
+    def visit_while_stmt(self, stmt: While):
+        while self.is_truthy(self.evaluate(stmt.condition)):
+            self.execute(stmt.body)
+
+    @override
+    def visit_if_stmt(self, stmt: If):
+        if self.is_truthy(self.evaluate(stmt.condition)):
+            self.execute(stmt.thenBranch)
+        elif stmt.elseBranch is not None:
+            self.execute(stmt.elseBranch)
 
     @override
     def visit_block_stmt(self, stmt: Block):

@@ -7,11 +7,12 @@ from .expression import (
     Expression,
     Grouping,
     Literal,
+    Logical,
     Unary,
     Variable,
 )
 from .token import Token, TokenType
-from .stmt import Block, Stmt, Expr, Print, Var
+from .stmt import Block, Stmt, Expr, Print, Var, If, While
 
 """
 Two things to worry about here:
@@ -99,7 +100,7 @@ class Parser:
         # else we discussed so far
 
         # here is a workaround for our one token lookahead only which would normally not be enough
-        expr = self._comma()
+        expr = self._or()
 
         if self._match(TokenType.EQUAL):
             equals = self._previous()
@@ -110,6 +111,26 @@ class Parser:
                 return Assignment(name, value)
 
             self._error(equals, "Invalid assignment target")
+
+        return expr
+    
+    def _or(self) -> Expression:
+        expr = self._and()
+
+        if self._match(TokenType.OR):
+            operator = self._previous()
+            right = self._and()
+            expr = Logical(expr, operator, right)
+
+        return expr
+
+    def _and(self) -> Expression:
+        expr = self._comma()
+
+        if self._match(TokenType.AND):
+            operator = self._previous()
+            right = self._equality()
+            expr = Logical(expr, operator, right)
 
         return expr
 
@@ -270,12 +291,12 @@ class Parser:
 
             self._advance()
 
-    def _printStatement(self) -> Stmt:
+    def _print_statement(self) -> Stmt:
         value = self._expression()
         self._consume(TokenType.SEMICOLON, "Expected ';' after value.")
         return Print(value)
     
-    def _expressionStatement(self) -> Stmt:
+    def _expression_statement(self) -> Stmt:
         value = self._expression()
         self._consume(TokenType.SEMICOLON, "Expected ';' after value.")
         return Expr(value)
@@ -294,11 +315,75 @@ class Parser:
 
 
     def statement(self) -> Stmt:
+        if self._match(TokenType.FOR):
+            return self._for_statement()
+        if self._match(TokenType.IF):
+            return self.if_statement()
         if self._match(TokenType.PRINT):
-            return self._printStatement()
+            return self._print_statement()
+        if self._match(TokenType.WHILE):
+            return self._while_statement()
         if self._match(TokenType.LEFT_BRACE):
             return Block(self.block())
-        return self._expressionStatement()
+        return self._expression_statement()
+
+    def _while_statement(self) -> Stmt:
+        self._consume(TokenType.LEFT_PAREN, "Expected '(' after 'while'")
+        condition = self._expression()
+        self._consume(TokenType.RIGHT_PAREN, "Expected ')' after 'condition'")
+
+        body = self.statement()
+        return While(condition, body)
+
+    def _for_statement(self) -> Stmt:
+        self._consume(TokenType.LEFT_PAREN, "Expected '(' after 'while'")
+        
+        initializer = None
+        if self._match(TokenType.SEMICOLON):
+            initializer = None
+        elif self._match(TokenType.VAR):
+            initializer = self.var_declaration()
+        else:
+            initializer = self._expression_statement()
+
+        condition = None
+        if not self._check(TokenType.SEMICOLON):
+            condition = self._expression()
+
+        self._consume(TokenType.SEMICOLON, "Expected ';' after loop condition")
+
+        increment = None
+        if not self._check(TokenType.RIGHT_PAREN):
+            increment = self._expression()
+
+        self._consume(TokenType.RIGHT_PAREN, "Expected ')' after for clauses")
+
+        body = self.statement()
+
+        if increment is not None:
+            body = Block([body, Expr(increment)])
+
+        if condition is None:
+            condition = Literal(True)
+
+        body = While(condition, body)
+
+        if initializer is not None:
+            body = Block([initializer, body])
+
+        return body
+
+    def if_statement(self) -> Stmt:
+        self._consume(TokenType.LEFT_PAREN, "Expected '(' after 'if'")
+        condition = self._expression()
+        self._consume(TokenType.RIGHT_PAREN, "Expected ')' after condition")
+
+        thenBranch = self.statement()
+        elseBranch = None
+        if self._match(TokenType.ELSE):
+            elseBranch = self.statement()
+
+        return If(condition, thenBranch, elseBranch)
     
     def declaration(self) -> Stmt | None:
         try:
