@@ -26,6 +26,12 @@ class StmtVisitor(Protocol[R_co]):
     @abstractmethod
     def visit_while_stmt(self, stmt: While) -> R_co: ...
 
+    @abstractmethod
+    def visit_break_stmt(self, stmt: Break) -> R_co: ...
+
+    @abstractmethod
+    def visit_function_stmt(self, stmt: Function) -> R_co: ...
+
 class Stmt(ABC):
     @abstractmethod
     def accept(self, visitor: StmtVisitor[R_co]) -> R_co:
@@ -85,3 +91,24 @@ class While(Stmt):
     @override
     def accept(self, visitor: StmtVisitor[R_co]):
         return visitor.visit_while_stmt(self)
+
+
+class Break(Stmt):
+
+    def __init__(self, myself: Token):
+        self.myself = myself
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_break_stmt(self)
+
+class Function(Stmt):
+
+    def __init__(self, name: Token, params: list[Token], body: list[Stmt]):
+        self.name = name
+        self.params = params
+        self.body = body
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_function_stmt(self)

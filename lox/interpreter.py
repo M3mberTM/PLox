@@ -1,4 +1,9 @@
 from typing import cast, override
+import ast
+
+from lox.loxFunction import LoxFunction, NativeFunction
+from lox.natives import clock
+from .loxCallable import LoxCallable
 
 from lox.environment import Environment
 from lox.expression import (
@@ -12,13 +17,13 @@ from lox.expression import (
     Variable
 )
 
-from .errors import Reporter, RuntimedError
-from .expression import Assignment, ExprVisitor, Logical
+from .errors import BreakError, Reporter, RuntimedError
+from .expression import Assignment, Call, ExprVisitor, Logical
 from .token import Token, TokenType
-from .stmt import Block, If, Stmt, StmtVisitor, Expr, Print, Var, While
+from .stmt import Block, Break, Function, If, Stmt, StmtVisitor, Expr, Print, Var, While
 
 """
-    Actual logic of the code. This evaluates the expressions
+    Actual logic of the code. This evaluates the expressions and statements
 """
 
 UNINITIALIZED = object()
@@ -27,7 +32,33 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
 
     def __init__(self) -> None:
         super().__init__()
-        self.environment = Environment()
+        self.globals = Environment()
+        self.environment = self.globals
+        
+        self.globals.define("clock", NativeFunction(clock, 0))
+
+    @override
+    def visit_call_expression(self, expression: Call) -> object:
+        callee = self.evaluate(expression.callee)
+        
+        arguments: list[object] = []
+        for argument in expression.arguments:
+            arguments.append(self.evaluate(argument))
+
+        if not isinstance(callee, LoxCallable):
+            raise RuntimedError(expression.paren, "Can only call functions or classes")
+
+        function: LoxCallable = callee
+        
+        if len(arguments) != function.arity():
+            raise RuntimedError(expression.paren, f"Expected {function.arity()} arguments but got {len(arguments)}.")
+
+        return function.call(self, arguments)
+
+    @override
+    def visit_function_stmt(self, stmt: Function) -> object:
+        function: LoxFunction = LoxFunction(stmt)
+        self.environment.define(stmt.name.lexeme, function)
 
     @override
     def visit_assignment_expression(self, expression: Assignment) -> object:
@@ -47,9 +78,16 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         return self.evaluate(expression.right)
 
     @override
+    def visit_break_stmt(self, stmt: Break):
+        raise BreakError(stmt.myself)
+
+    @override
     def visit_while_stmt(self, stmt: While):
         while self.is_truthy(self.evaluate(stmt.condition)):
-            self.execute(stmt.body)
+            try:
+                self.execute(stmt.body)
+            except BreakError:
+                break
 
     @override
     def visit_if_stmt(self, stmt: If):
@@ -222,7 +260,7 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
             self.environment = previousEnv
 
     def stringify(self, value: object) -> str:
-        if object is None:
+        if value is None:
             return "nil"
 
         if isinstance(value, float):

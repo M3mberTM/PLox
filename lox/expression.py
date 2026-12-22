@@ -34,6 +34,9 @@ class ExprVisitor(ABC, Generic[R_co]):
     @abstractmethod
     def visit_logical_expression(self, expression: Logical) -> R_co: ...
 
+    @abstractmethod
+    def visit_call_expression(self, expression: Call) -> R_co: ...
+
 class Expression(ABC):
     """
         Represents the grammar of the application. Each subclass represents one piece of grammar.
@@ -122,6 +125,15 @@ class Conditional(Expression):
     def accept(self, visitor: ExprVisitor[R_co]):
         return visitor.visit_conditional_expression(self)
 
+class Call(Expression):
+
+    def __init__(self, callee: Expression, paren: Token, arguments: list[Expression]) -> None:
+        self.callee = callee
+        self.paren = paren
+        self.arguments = arguments
+
+    def accept(self, visitor: ExprVisitor[R_co]):
+        return visitor.visit_call_expression(self)
 
 class Variable(Expression):
 

@@ -2,6 +2,7 @@ from .errors import ParseError, Reporter
 from .expression import (
     Assignment,
     Binary,
+    Call,
     CommaExpr,
     Conditional,
     Expression,
@@ -12,7 +13,7 @@ from .expression import (
     Variable,
 )
 from .token import Token, TokenType
-from .stmt import Block, Stmt, Expr, Print, Var, If, While
+from .stmt import Block, Break, Function, Stmt, Expr, Print, Var, If, While
 
 """
 Two things to worry about here:
@@ -202,7 +203,48 @@ class Parser:
             right = self._unary()
             return Unary(operator, right)
 
-        return self._primary()
+        return self._call()
+
+    def _call(self) -> Expression:
+        expr = self._primary()
+
+        while(True):
+            if self._match(TokenType.LEFT_PAREN):
+                expr = self._finishCall(expr)
+            else:
+                break
+
+        return expr
+
+    def _unwind_comma_expression(self, expression: CommaExpr)->list[Expression]:
+        values: list[Expression] = [] 
+        expr = expression
+        while True:
+            values.append(expr.left)
+            if not isinstance(expr.right, CommaExpr):
+                break
+            expr = expr.right
+        values.append(expr.right)
+        return values
+
+    def _finishCall(self, callee: Expression) -> Expression:
+        arguments: list[Expression] = []
+        if not self._check(TokenType.RIGHT_PAREN):
+            while True:
+                if len(arguments) >= 255:
+                    self._error(self._peek(), "Can't have more than 255 arguments")
+                expression = self._expression()
+                if isinstance(expression,CommaExpr):
+                    arguments.extend(self._unwind_comma_expression(expression))
+                else:
+                    arguments.append(expression)
+                if not self._match(TokenType.COMMA):
+                    break
+
+        paren = self._consume(TokenType.RIGHT_PAREN, "Expected ')' after arguments")
+
+        return Call(callee, paren, arguments)
+
 
     def _primary(self) -> Expression:
         if self._match(TokenType.FALSE):
@@ -313,6 +355,9 @@ class Parser:
         self._consume(TokenType.RIGHT_BRACE, "Expected '}' after block")
         return statements
 
+    def _break_statement(self) -> Stmt:
+        self._consume(TokenType.SEMICOLON, "Expected ';' after break statement")
+        return Break(self._previous())
 
     def statement(self) -> Stmt:
         if self._match(TokenType.FOR):
@@ -323,6 +368,8 @@ class Parser:
             return self._print_statement()
         if self._match(TokenType.WHILE):
             return self._while_statement()
+        if self._match(TokenType.BREAK):
+            return self._break_statement()
         if self._match(TokenType.LEFT_BRACE):
             return Block(self.block())
         return self._expression_statement()
@@ -387,12 +434,38 @@ class Parser:
     
     def declaration(self) -> Stmt | None:
         try:
+            if self._match(TokenType.FUN):
+                return self._function("function")
             if self._match(TokenType.VAR):
                 return self.var_declaration()
             return self.statement()
         except ParseError as e:
             self._synchronize()
             return None
+
+    def _function(self, kind: str) -> Function:
+        # parsing function name
+        name = self._consume(TokenType.IDENTIFIER, f"Expected {kind} name.")
+        
+        # parsing function arguments
+        self._consume(TokenType.LEFT_PAREN, f"Expected '(' after {kind} name.")
+        parameters: list[Token] = []
+
+        if not self._check(TokenType.RIGHT_PAREN):
+            while True:
+                if len(parameters) >= 255:
+                    self._error(self._peek(), "Can't have more than 255 parameters")
+
+                parameters.append(self._consume(TokenType.IDENTIFIER, "Expected parameter name"))
+                if not self._match(TokenType.COMMA):
+                    break
+
+        self._consume(TokenType.RIGHT_PAREN, "Expected ')' after parameters")
+        
+        # parsing function body
+        self._consume(TokenType.LEFT_BRACE, "Expected '{' before " + kind + " body.")
+        body = self.block()
+        return Function(name, parameters, body)
 
     def var_declaration(self) -> Stmt:
         name = self._consume(TokenType.IDENTIFIER, "Expected a variable name")

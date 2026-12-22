@@ -9,6 +9,10 @@ class RuntimedError(RuntimeError):
         super().__init__(message)
         self.token = token
 
+class BreakError(RuntimedError):
+    def __init__(self, myself: Token) -> None:
+        super().__init__(myself, "Break statement must be inside of a loop")
+
 class Reporter:
 
     had_error = False

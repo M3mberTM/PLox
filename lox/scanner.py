@@ -36,7 +36,8 @@ class Scanner:
             "this": TokenType.THIS,
             "true": TokenType.TRUE,
             "var": TokenType.VAR,
-            "while": TokenType.WHILE
+            "while": TokenType.WHILE,
+            "break": TokenType.BREAK
         }
 
     def scan_tokens(self) -> list[Token]:
