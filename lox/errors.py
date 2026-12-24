@@ -13,6 +13,11 @@ class BreakError(RuntimedError):
     def __init__(self, myself: Token) -> None:
         super().__init__(myself, "Break statement must be inside of a loop")
 
+class ReturnError(RuntimeError):
+    def __init__(self, value: object) -> None:
+        super().__init__("Return statement must be inside of a function")
+        self.value = value
+
 class Reporter:
 
     had_error = False

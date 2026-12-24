@@ -17,10 +17,10 @@ from lox.expression import (
     Variable
 )
 
-from .errors import BreakError, Reporter, RuntimedError
+from .errors import BreakError, Reporter, ReturnError, RuntimedError
 from .expression import Assignment, Call, ExprVisitor, Logical
 from .token import Token, TokenType
-from .stmt import Block, Break, Function, If, Stmt, StmtVisitor, Expr, Print, Var, While
+from .stmt import Block, Break, Function, If, Return, Stmt, StmtVisitor, Expr, Print, Var, While
 
 """
     Actual logic of the code. This evaluates the expressions and statements
@@ -36,6 +36,14 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         self.environment = self.globals
         
         self.globals.define("clock", NativeFunction(clock, 0))
+
+    @override
+    def visit_return_stmt(self, expression: Return) -> object:
+        value = None
+        if expression.value is not None:
+            value = self.evaluate(expression.value)
+        
+        raise ReturnError(value)
 
     @override
     def visit_call_expression(self, expression: Call) -> object:
@@ -57,7 +65,7 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
 
     @override
     def visit_function_stmt(self, stmt: Function) -> object:
-        function: LoxFunction = LoxFunction(stmt)
+        function: LoxFunction = LoxFunction(stmt, self.environment)
         self.environment.define(stmt.name.lexeme, function)
 
     @override
@@ -106,6 +114,13 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         if var_value is UNINITIALIZED:
             raise RuntimedError(expression.name, "Trying to use uninitialized variable. Set value explicitly")
         return var_value
+    
+    def variable_exists(self, name: Token) -> bool:
+        try:
+            self.environment.get(name)
+        except RuntimeError:
+            return False
+        return True
 
     @override
     def visit_var_stmt(self, stmt: Var):
@@ -113,6 +128,8 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         if stmt.initializer is not None:
             value = self.evaluate(stmt.initializer)
         
+        if self.variable_exists(stmt.name):
+            raise RuntimedError(stmt.name, f"Variable '{stmt.name.lexeme}' already exists in this scope")
         self.environment.define(stmt.name.lexeme, value)
 
     @override

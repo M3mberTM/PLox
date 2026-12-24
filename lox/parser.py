@@ -13,7 +13,7 @@ from .expression import (
     Variable,
 )
 from .token import Token, TokenType
-from .stmt import Block, Break, Function, Stmt, Expr, Print, Var, If, While
+from .stmt import Block, Break, Function, Return, Stmt, Expr, Print, Var, If, While
 
 """
 Two things to worry about here:
@@ -359,6 +359,15 @@ class Parser:
         self._consume(TokenType.SEMICOLON, "Expected ';' after break statement")
         return Break(self._previous())
 
+    def _return_statement(self) -> Stmt:
+        keyword = self._previous()
+        value: Expression | None = None
+        if not self._check(TokenType.SEMICOLON):
+            value = self._expression()
+
+        self._consume(TokenType.SEMICOLON, "Expected ';' after return value")
+        return Return(keyword, value)
+
     def statement(self) -> Stmt:
         if self._match(TokenType.FOR):
             return self._for_statement()
@@ -366,6 +375,8 @@ class Parser:
             return self.if_statement()
         if self._match(TokenType.PRINT):
             return self._print_statement()
+        if self._match(TokenType.RETURN):
+            return self._return_statement()
         if self._match(TokenType.WHILE):
             return self._while_statement()
         if self._match(TokenType.BREAK):
