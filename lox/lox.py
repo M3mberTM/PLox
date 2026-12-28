@@ -1,5 +1,7 @@
 import sys
 
+from lox.resolver import Resolver
+
 from .errors import Reporter
 from .interpreter import Interpreter
 from .parser import Parser
@@ -48,14 +50,20 @@ class Lox:
         scanner = Scanner(source)
         tokens = scanner.scan_tokens()
         parser = Parser(tokens)
-        expression = parser.parse()
+        statements = parser.parse()
 
         if Reporter.had_error:
             return
-        if expression is None:
+        if statements is None:
             return
 
-        Lox.interpreter.interpret(expression)
+        resolver = Resolver(Lox.interpreter)
+        resolver.resolve(statements)
+
+        if Reporter.had_error:
+            return
+
+        Lox.interpreter.interpret(statements)
 
 
 def main():

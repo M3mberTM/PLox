@@ -34,6 +34,7 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         super().__init__()
         self.globals = Environment()
         self.environment = self.globals
+        self.locals: dict[Expression, int] = {}
         
         self.globals.define("clock", NativeFunction(clock, 0))
 
@@ -71,7 +72,13 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
     @override
     def visit_assignment_expression(self, expression: Assignment) -> object:
         value = self.evaluate(expression.value)
-        self.environment.assign(expression.name, value)
+
+        distance = self.locals.get(expression)
+        if distance is not None:
+            self.environment.assign_at(distance, expression.name, value)
+        else:
+            self.globals.assign(expression.name, value)
+
         return value
 
     @override
@@ -110,17 +117,11 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
     
     @override
     def visit_variable_expression(self, expression: Variable) -> object:
+        return self.lookup_variable(expression.name, expression)
         var_value = self.environment.get(expression.name)
         if var_value is UNINITIALIZED:
             raise RuntimedError(expression.name, "Trying to use uninitialized variable. Set value explicitly")
         return var_value
-    
-    def variable_exists(self, name: Token) -> bool:
-        try:
-            self.environment.get(name)
-        except RuntimeError:
-            return False
-        return True
 
     @override
     def visit_var_stmt(self, stmt: Var):
@@ -128,8 +129,6 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
         if stmt.initializer is not None:
             value = self.evaluate(stmt.initializer)
         
-        if self.variable_exists(stmt.name):
-            raise RuntimedError(stmt.name, f"Variable '{stmt.name.lexeme}' already exists in this scope")
         self.environment.define(stmt.name.lexeme, value)
 
     @override
@@ -287,3 +286,12 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
             return text
 
         return str(value)
+    
+    def resolve(self, expr: Expression, depth: int):
+        self.locals[expr] = depth
+
+    def lookup_variable(self, name: Token, expr: Expression):
+        distance = self.locals.get(expr)
+        if distance is not None:
+            return self.environment.get_at(distance, name.lexeme)
+        return self.globals.get(name)
