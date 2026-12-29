@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING
 
+from dataclasses import dataclass
 from enum import Enum, auto
 from lox.errors import Reporter
 from lox.expression import *
@@ -13,11 +14,18 @@ class FunctionType(Enum):
     NONE = auto()
     FUNCTION = auto()
 
+class ScopeData:
+
+    def __init__(self, declaration: Token) -> None:
+        self.is_defined: bool = False
+        self.is_read: bool = False
+        self.declaration: Token = declaration
+
 class Resolver(ExprVisitor[None], StmtVisitor[None]):
-    
+
     def __init__(self, interpreter: Interpreter) -> None:
         self.interpreter = interpreter
-        self.scopes: list[dict[str, bool]] = []
+        self.scopes: list[dict[str, ScopeData]] = []
         self.current_function = FunctionType.NONE
     
     
@@ -56,10 +64,18 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
 
     
     def visit_variable_expression(self, expression: Variable):
-        if len(self.scopes) > 0 and self.scopes[-1].get(expression.name.lexeme) == False:
-            Reporter.token_error(expression.name, "Can't read local variable in its own initializer")
+        if len(self.scopes) > 0:
+            variable = self.scopes[-1].get(expression.name.lexeme)
+            if variable is not None and variable.is_defined == False:
+                Reporter.token_error(expression.name, "Can't read local variable in its own initializer")
         
-        self.resolve_local(expression, expression.name)
+        index = self.resolve_local(expression, expression.name)
+        if index is None:
+            return
+
+        foundVar = self.scopes[index].get(expression.name.lexeme)
+        if foundVar is not None:
+            foundVar.is_read = True
 
     
     def visit_assignment_expression(self, expression: Assignment):
@@ -131,7 +147,11 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
         self.scopes.append({})
 
     def end_scope(self):
-        self.scopes.pop()
+        scope = self.scopes.pop()
+        for var in scope:
+            variable = scope[var]
+            if variable.is_read == False:
+                Reporter.error(variable.declaration.line, variable.declaration.col, "Variable is not being read")
 
     def resolve(self, statements: list[Stmt]):
         for statement in statements:
@@ -151,20 +171,20 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
 
         if name.lexeme in scope:
             Reporter.token_error(name, "Variable with this name is already in this scope")
-        scope[name.lexeme] = False
+        scope[name.lexeme] = ScopeData(name)
 
 
     def define(self, name: Token):
         if len(self.scopes) < 1:
             return
 
-        self.scopes[-1][name.lexeme] = True
+        self.scopes[-1][name.lexeme].is_defined = True
 
     def resolve_local(self, expr: Expression, name: Token):
         for i in range(len(self.scopes)-1, -1, -1):
             if self.scopes[i].get(name.lexeme) is not None:
                 self.interpreter.resolve(expr, len(self.scopes)-1-i)
-                return
+                return i
 
     def resolve_function(self, function: Function, type: FunctionType):
         enclosing_function = self.current_function
