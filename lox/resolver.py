@@ -142,6 +142,10 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
             Reporter.token_error(stmt.keyword, "Can't return from top level code")
         if stmt.value is not None:
             self.resolve_expr(stmt.value)
+    
+    def visit_class_stmt(self, stmt: Class):
+        self.declare(stmt.name)
+        self.define(stmt.name)
 
     def begin_scope(self):
         self.scopes.append({})
@@ -164,6 +168,10 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
         statement.accept(self)
 
     def declare(self, name: Token):
+        """
+            Function responsible for declaring of identifiers. Example being "var hello" in
+            "var hello = 15;"
+        """
         if len(self.scopes) < 1:
             return
 
@@ -175,6 +183,10 @@ class Resolver(ExprVisitor[None], StmtVisitor[None]):
 
 
     def define(self, name: Token):
+        """
+            Function responsible for definitions. Giving values to the identifiers, such as
+            "= 15" in "var hello = 15;"
+        """
         if len(self.scopes) < 1:
             return
 

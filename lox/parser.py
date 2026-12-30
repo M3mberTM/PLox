@@ -13,7 +13,7 @@ from .expression import (
     Variable,
 )
 from .token import Token, TokenType
-from .stmt import Block, Break, Function, Return, Stmt, Expr, Print, Var, If, While
+from .stmt import Block, Break, Class, Function, Return, Stmt, Expr, Print, Var, If, While
 
 """
 Two things to worry about here:
@@ -80,6 +80,8 @@ varDecl        → "var" IDENTIFIER ( "=" expression )? ";" ;
 
 statement      → exprStmt
                | printStmt ;
+
+This grammar is a bit old in this comment but the idea stays the same still.
 """
 
 class Parser:
@@ -445,6 +447,8 @@ class Parser:
     
     def declaration(self) -> Stmt | None:
         try:
+            if self._match(TokenType.CLASS):
+                return self._class_declaration()
             if self._match(TokenType.FUN):
                 return self._function("function")
             if self._match(TokenType.VAR):
@@ -454,7 +458,27 @@ class Parser:
             self._synchronize()
             return None
 
+    def _class_declaration(self) -> Class:
+        """
+            class = "class" IDENTIFIER "{" function* "}" ;
+        """
+        name = self._consume(TokenType.IDENTIFIER, "Expected class name")
+        self._consume(TokenType.LEFT_BRACE, "Expected '{' before class body")
+
+        methods: list[Function] = []
+
+        while not self._check(TokenType.RIGHT_BRACE) and not self._is_at_the_end():
+            methods.append(self._function("method"))
+
+        self._consume(TokenType.RIGHT_BRACE, "Expected '}' after class body")
+
+        return Class(name, methods)
+
     def _function(self, kind: str) -> Function:
+        """
+            function = IDENTIFIER "(" parameters? ")"  block;
+            parameters = IDENTIFIER ( "," IDENTIFIER )*;
+        """
         # parsing function name
         name = self._consume(TokenType.IDENTIFIER, f"Expected {kind} name.")
         
@@ -479,6 +503,9 @@ class Parser:
         return Function(name, parameters, body)
 
     def var_declaration(self) -> Stmt:
+        """
+        var = "var" IDENTIFIER ( = expression )?;
+        """
         name = self._consume(TokenType.IDENTIFIER, "Expected a variable name")
 
         initializer: Expression | None = None

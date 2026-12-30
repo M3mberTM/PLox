@@ -1,6 +1,7 @@
 from typing import cast, override
 import ast
 
+from lox.loxClass import LoxClass
 from lox.loxFunction import LoxFunction, NativeFunction
 from lox.natives import clock
 from .loxCallable import LoxCallable
@@ -20,7 +21,7 @@ from lox.expression import (
 from .errors import BreakError, Reporter, ReturnError, RuntimedError
 from .expression import Assignment, Call, ExprVisitor, Logical
 from .token import Token, TokenType
-from .stmt import Block, Break, Function, If, Return, Stmt, StmtVisitor, Expr, Print, Var, While
+from .stmt import Block, Break, Class, Function, If, Return, Stmt, StmtVisitor, Expr, Print, Var, While
 
 """
     Actual logic of the code. This evaluates the expressions and statements
@@ -233,6 +234,12 @@ class Interpreter(ExprVisitor[object], StmtVisitor[None]):
     def visit_expr_stmt(self, stmt: Expr) -> None:
         self.evaluate(stmt.expression)
         return None
+
+    @override
+    def visit_class_stmt(self, stmt: Class) -> None:
+        self.environment.define(stmt.name.lexeme, None)
+        klass: LoxClass = LoxClass(stmt.name.lexeme)
+        self.environment.assign(stmt.name, klass)
 
     @override
     def visit_print_stmt(self, stmt: Print) -> None:

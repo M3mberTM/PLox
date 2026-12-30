@@ -35,6 +35,9 @@ class StmtVisitor(Protocol[R_co]):
     @abstractmethod
     def visit_return_stmt(self, stmt: Return) -> R_co: ...
 
+    @abstractmethod
+    def visit_class_stmt(self, stmt: Class) -> R_co: ...
+
 class Stmt(ABC):
     @abstractmethod
     def accept(self, visitor: StmtVisitor[R_co]) -> R_co:
@@ -126,3 +129,14 @@ class Return(Stmt):
     @override
     def accept(self, visitor: StmtVisitor[R_co]):
         return visitor.visit_return_stmt(self)
+
+class Class(Stmt):
+
+    def __init__(self, name: Token, methods: list[Function]) -> None:
+        self.name = name
+        self.methods = methods
+
+    @override
+    def accept(self, visitor: StmtVisitor[R_co]):
+        return visitor.visit_class_stmt(self)
+
